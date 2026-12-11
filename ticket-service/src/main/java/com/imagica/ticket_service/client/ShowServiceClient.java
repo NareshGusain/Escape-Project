@@ -5,7 +5,11 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
-@FeignClient(name = "show-service", url = "http://localhost:8082") // Assuming show-service is on 8082
+@FeignClient(
+        name = "show-service",
+        url = "${show.service.base-url}",
+        fallbackFactory = ShowServiceClientFallbackFactory.class
+)
 public interface ShowServiceClient {
 
     @PostMapping("/api/schedules/{id}/book-seats")

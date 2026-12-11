@@ -417,6 +417,53 @@ Access APIs through API Gateway.
 
 ---
 
+# Phase 1 — Resilience4j (Ticket Service → Show Service)
+
+## What was added
+
+Ticket Service wraps its Feign client to Show Service with Resilience4j:
+
+* **Circuit breaker** named `show-service`. After 5 calls in a window of 10, a failure rate above 50% opens the circuit for 10 seconds. Further calls fail immediately instead of waiting on a dead service.
+* **Time limiter** of 2 seconds on the same client, so a hung Show Service cannot hold a booking thread indefinitely.
+* **Retry is configured but not attached** to `bookSeats`. That call is `POST /api/schedules/{id}/book-seats`, which changes seat inventory. Retrying it could reserve the same seats twice. The `show-service-idempotent-reads` retry (3 attempts, exponential backoff) is reserved for a future read-only Feign method.
+* **Fallback** throws `ServiceUnavailableException`. `GlobalExceptionHandler` returns HTTP 503:
+
+```json
+{
+  "success": false,
+  "errorCode": "SERVICE_UNAVAILABLE",
+  "message": "Show Service is unavailable. Please try again later."
+}
+```
+
+* Actuator exposes circuit breaker state: `/actuator/circuitbreakers`, `/actuator/circuitbreakerevents`, `/actuator/retries`, `/actuator/timelimiters`, and circuit breaker health.
+
+Config is in `ticket-service/src/main/resources/application.yml`. The Show Service URL is `show.service.base-url`, overridable with `SHOW_SERVICE_URL`. Existing datasource and Kafka settings stay in `application.properties`.
+
+## Why
+
+A booking request should fail fast when Show Service is down, instead of piling up blocked threads. The circuit breaker is per downstream service (one breaker for Show Service), which is the usual enterprise choice. Retry is limited to idempotent calls so a resilience policy cannot create a second seat reservation.
+
+## How to test
+
+Automated (no Postgres required; tests use H2):
+
+```
+cd ticket-service
+.\mvnw.cmd test
+```
+
+`ShowServiceCircuitBreakerTest` points the client at a closed port, records 5 failures, and asserts the `show-service` circuit is `OPEN`. The next call still returns `ServiceUnavailableException` (fallback), not a raw client exception.
+
+Manual:
+
+1. Start Ticket Service only (`server.port=8083`). Leave Show Service stopped.
+2. `POST http://localhost:8083/api/tickets/book` with a booking body, five times.
+3. `GET http://localhost:8083/actuator/circuitbreakers` and confirm `show-service` state is `OPEN`.
+4. The booking response is HTTP 503 with `errorCode` `SERVICE_UNAVAILABLE`.
+
+---
+
 # Future Enhancements
 
 * Notification Service (email/SMS alerts)

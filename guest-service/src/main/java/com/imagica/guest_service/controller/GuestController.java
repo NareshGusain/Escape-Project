@@ -14,10 +14,14 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import jakarta.validation.Valid;
+
 import com.imagica.guest_service.dto.ApiResponse;
 import com.imagica.guest_service.dto.GuestRequestDTO;
 import com.imagica.guest_service.dto.GuestResponseDTO;
 import com.imagica.guest_service.service.GuestService;
+
+import static org.springframework.http.HttpStatus.CREATED;
 
 
 /**
@@ -28,7 +32,6 @@ import com.imagica.guest_service.service.GuestService;
 public class GuestController {
         private static final Logger logger = LoggerFactory.getLogger(GuestController.class);
         private GuestService guestService;
-        
 
         public GuestController(GuestService guestService) {
                 this.guestService = guestService;
@@ -39,12 +42,12 @@ public class GuestController {
      */
     @PostMapping
     public ResponseEntity<ApiResponse<GuestResponseDTO>> createGuest(
-            @jakarta.validation.Valid @RequestBody GuestRequestDTO request) {
+            @Valid @RequestBody GuestRequestDTO request) {
         logger.info("API: Create guest called for email: {}", request.getEmail());
         GuestResponseDTO response = guestService.createGuest(request);
         ApiResponse<GuestResponseDTO> apiResponse =
                 new ApiResponse<>(true, "Guest created successfully", response);
-        return ResponseEntity.status(org.springframework.http.HttpStatus.CREATED).body(apiResponse);
+        return ResponseEntity.status(CREATED).body(apiResponse);
     }
 
     /**
@@ -68,7 +71,7 @@ public class GuestController {
      * Update guest by id.
      */
         @PutMapping("/{id}")
-        public ResponseEntity<ApiResponse<GuestResponseDTO>> updateGuest(@PathVariable Long id, @jakarta.validation.Valid @RequestBody GuestRequestDTO request) {
+        public ResponseEntity<ApiResponse<GuestResponseDTO>> updateGuest(@PathVariable Long id, @Valid @RequestBody GuestRequestDTO request) {
                 logger.info("API: Update guest called for id: {}", id);
                 Optional<GuestResponseDTO> guestOpt = guestService.updateGuest(id, request);
                 ApiResponse<GuestResponseDTO> apiResponse;
