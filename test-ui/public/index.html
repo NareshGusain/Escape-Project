@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Imagica API Studio — Endpoint Tester & Backend Inspector</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">IM</div>
+        <div>
+          <div class="brand-title">Imagica API Studio</div>
+          <div class="brand-sub">Minimal Endpoint Tester &amp; Live Backend Inspector</div>
+        </div>
+      </div>
+
+      <div class="status-strip" id="service-pills">
+        <!-- Populated by JS -->
+      </div>
+
+      <div class="topbar-actions">
+        <div class="infra-badges" id="infra-badges">
+          <span class="infra-pill" title="PostgreSQL port 5000">DB :5000</span>
+          <span class="infra-pill" title="Apache Kafka port 9092">Kafka :9092</span>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btn-services" title="Start or stop Spring Boot services">Services</button>
+        <button class="btn btn-ghost btn-sm" id="btn-settings" title="Configure service URLs">Ports</button>
+      </div>
+    </header>
+
+    <!-- Main 3-Column Workspace -->
+    <main class="workspace">
+      <!-- Left: Endpoint Explorer -->
+      <aside class="sidebar">
+        <div class="sidebar-search">
+          <input type="text" id="endpoint-filter" placeholder="Filter endpoints..." autocomplete="off" />
+        </div>
+        <nav class="endpoint-list" id="endpoint-list">
+          <!-- Populated by JS -->
+        </nav>
+      </aside>
+
+      <!-- Center: Request Builder & Response -->
+      <section class="tester-pane">
+        <div class="endpoint-header" id="endpoint-header">
+          <div class="endpoint-title-row">
+            <span class="method-badge" id="active-method">GET</span>
+            <code class="endpoint-url" id="active-url">http://localhost:8082/api/shows</code>
+            <span class="service-tag" id="active-service-tag">Show Service</span>
+          </div>
+          <p class="endpoint-desc" id="active-desc"></p>
+        </div>
+
+        <!-- Saved IDs Quick Context Bar -->
+        <div class="context-bar hidden" id="context-bar">
+          <span class="context-label">Recent IDs:</span>
+          <div class="context-chips" id="context-chips"></div>
+        </div>
+
+        <!-- Request Inputs -->
+        <div class="card request-card">
+          <div class="card-header">
+            <span>Request</span>
+            <div class="card-actions">
+              <div class="segmented" id="body-mode-toggle">
+                <button type="button" class="seg-btn active" data-mode="form">Form</button>
+                <button type="button" class="seg-btn" data-mode="json">JSON</button>
+              </div>
+              <button type="button" class="btn btn-ghost btn-xs" id="btn-reset-sample">Reset Sample</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-send">
+                Send Request <span class="kbd">Ctrl+↵</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="request-body">
+            <!-- Path & Query Parameters -->
+            <div id="params-section" class="params-grid hidden"></div>
+
+            <!-- Form Body Editor -->
+            <div id="form-body-section" class="form-grid hidden"></div>
+
+            <!-- Raw JSON Editor -->
+            <div id="json-body-section" class="json-editor-wrap hidden">
+              <textarea id="raw-json-input" spellcheck="false" rows="8"></textarea>
+              <div class="json-error hidden" id="json-error"></div>
+            </div>
+
+            <div id="no-inputs-note" class="muted-note hidden">
+              This endpoint takes no parameters or request body. Click <strong>Send Request</strong> to test it.
+            </div>
+          </div>
+        </div>
+
+        <!-- Response Viewer -->
+        <div class="card response-card">
+          <div class="card-header">
+            <div class="response-meta">
+              <span>Response</span>
+              <span class="status-pill hidden" id="res-status"></span>
+              <span class="meta-text hidden" id="res-time"></span>
+              <span class="meta-text hidden" id="res-size"></span>
+            </div>
+            <div class="card-actions">
+              <button type="button" class="btn btn-ghost btn-xs hidden" id="btn-copy-res">Copy JSON</button>
+            </div>
+          </div>
+          <div class="response-body" id="response-body">
+            <div class="empty-state">
+              Send a request to inspect the response and see live backend execution on the right.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: What's Happening in Backend -->
+      <aside class="inspector-pane">
+        <div class="inspector-header">
+          <div>
+            <h2>Backend Inspector</h2>
+            <p>Live trace of what the backend is doing</p>
+          </div>
+          <button class="btn btn-ghost btn-xs" id="btn-clear-feed">Clear</button>
+        </div>
+
+        <!-- 1. Step-by-Step Execution Trace -->
+        <div class="inspector-section">
+          <div class="section-title-row">
+            <h3>Operation Flow</h3>
+            <span class="trace-badge" id="trace-status-badge">Preview</span>
+          </div>
+          <div class="flow-summary" id="flow-summary"></div>
+          <ol class="trace-steps" id="trace-steps"></ol>
+          <div class="probe-box hidden" id="probe-box"></div>
+        </div>
+
+        <!-- 2. Resilience4j & Service Internals -->
+        <div class="inspector-section">
+          <div class="section-title-row">
+            <h3>Circuit Breaker (Ticket → Show)</h3>
+            <span class="cb-pill cb-unknown" id="cb-state-pill">Unknown</span>
+          </div>
+          <div class="cb-metrics" id="cb-metrics">
+            Start Ticket Service (:8083) to monitor Resilience4j circuit breaker, time limiter, and events.
+          </div>
+        </div>
+
+        <!-- 3. Live Backend Event Stream -->
+        <div class="inspector-section feed-section">
+          <div class="section-title-row">
+            <h3>Live Backend Feed</h3>
+            <div class="segmented segmented-xs" id="feed-filter">
+              <button type="button" class="seg-btn active" data-feed="all">All</button>
+              <button type="button" class="seg-btn" data-feed="ops">API/CB</button>
+              <button type="button" class="seg-btn" data-feed="logs">Logs</button>
+            </div>
+          </div>
+          <div class="feed-list" id="feed-list">
+            <div class="feed-empty">Waiting for backend activity...</div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Services Manager Modal -->
+  <div class="modal-backdrop hidden" id="services-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Spring Boot Services</h3>
+        <button class="btn btn-ghost btn-xs" data-close-modal="services-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-note">
+          If you already run the services in your IDE or terminal, they are automatically detected here.
+          You can also start/stop them directly to stream live Spring Boot console logs into the Backend Inspector.
+        </p>
+        <div id="services-manager-list" class="services-manager-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ports Settings Modal -->
+  <div class="modal-backdrop hidden" id="settings-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Service Base URLs</h3>
+        <button class="btn btn-ghost btn-xs" data-close-modal="settings-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="settings-form" class="settings-form">
+          <label>Guest Service <input type="url" name="guest" value="http://localhost:8081" /></label>
+          <label>Show Service <input type="url" name="show" value="http://localhost:8082" /></label>
+          <label>Ticket Service <input type="url" name="ticket" value="http://localhost:8083" /></label>
+          <label>Payment Service <input type="url" name="payment" value="http://localhost:8084" /></label>
+          <div class="modal-footer">
+            <button type="submit" class="btn btn-primary btn-sm">Save URLs</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="/endpoints.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
