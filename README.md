@@ -30,8 +30,10 @@ Supporting infrastructure:
 * Kubernetes (future phase)
 
 Architecture Diagram:
-
 ![Architecture Diagram](diagramFlowchart.webp)
+
+API Studio UI:
+![API Studio](APIStudio.png)
 
 
 ---
